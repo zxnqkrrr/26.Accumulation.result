@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>홍지수 실적 대시보드</title>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#080c14; --surface:#0f1623; --surface2:#161f30; --surface3:#1c2840;
+  --border:#1e2d45; --border2:#253550;
+  --accent:#4f8ef7; --accent2:#00d4aa;
+  --up:#22d3a0; --down:#f05a7e; --neutral:#5a7090;
+  --text:#e8f0fd; --text2:#8ba3c8; --text3:#3d5270;
+  --jan:#f59e0b; --feb:#60a5fa; --mar:#34d399;
+  --apr:#f472b6; --may:#a78bfa; --jun:#38bdf8;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Pretendard',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* ── Header ── */
+.header{padding:22px 28px 0;}
+.hdr-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px;}
+.hdr-title{font-size:20px;font-weight:800;letter-spacing:-0.4px;}
+.hdr-title span{color:var(--accent2);}
+.hdr-sub{font-size:11px;color:var(--text3);margin-top:3px;font-weight:500;}
+.legend{display:flex;gap:10px;align-items:center;}
+.leg-item{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;}
+.leg-dot{width:7px;height:7px;border-radius:50%;}
+
+/* ── 분기 요약 카드 ── */
+.qtr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 28px 16px;}
+.qcard{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;cursor:pointer;
+  transition:all .2s;position:relative;
+}
+.qcard:hover{border-color:var(--border2);transform:translateY(-1px);}
+.qcard.active{border-color:var(--accent2);}
+.qcard.locked{opacity:.45;cursor:default;}
+.qcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.qcard.q1::before{background:linear-gradient(90deg,var(--jan),var(--feb),var(--mar));}
+.qcard.q2::before{background:linear-gradient(90deg,var(--apr),var(--may),var(--jun));}
+.qcard.q3::before{background:linear-gradient(90deg,#f97316,#fb923c,#fbbf24);}
+.qcard.q4::before{background:linear-gradient(90deg,#818cf8,#a78bfa,#c084fc);}
+
+.qcard-top{padding:12px 14px 8px;}
+.qcard-label{font-size:10px;color:var(--text3);font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.qcard-grade{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:16px;font-weight:900;letter-spacing:-0.5px;
+}
+.grade-s{color:#ffd700;} .grade-a{color:#d0d0d0;} .grade-b{color:#e09050;} .grade-c{color:var(--down);} .grade-none{color:var(--text3);}
+.qcard-pct{font-size:11px;font-weight:700;margin-top:2px;}
+.pct-up{color:var(--up);} .pct-dn{color:var(--down);}
+.qcard-sub{font-size:10px;color:var(--text2);margin-top:2px;}
+
+/* 분기 상세 드롭다운 */
+.qcard-detail{
+  display:none;
+  border-top:1px solid var(--border);
+  background:var(--surface2);
+  padding:10px 14px;
+}
+.qcard.active .qcard-detail{display:block;}
+.qd-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);}
+.qd-row:last-child{border-bottom:none;}
+.qd-month{font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;}
+.qd-dot{width:6px;height:6px;border-radius:50%;}
+.qd-val{font-size:11px;font-weight:800;text-align:right;}
+.qd-change{font-size:10px;font-weight:700;text-align:right;margin-top:1px;}
+/* S등급 gap 표시 (미완료 분기용) */
+.qd-gap{
+  font-size:10px;font-weight:700;
+  padding:6px 10px;margin-top:6px;
+  border-radius:6px;
+  background:rgba(79,142,247,.1);
+  border:1px solid rgba(79,142,247,.2);
+  color:var(--accent);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.qd-gap.gap-over{background:rgba(34,211,160,.1);border-color:rgba(34,211,160,.2);color:var(--up);}
+
+/* ── Controls ── */
+.controls{padding:0 28px 10px;display:flex;gap:7px;flex-wrap:wrap;align-items:center;}
+.search{flex:1;min-width:180px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:7px 12px;color:var(--text);font-family:'Pretendard',sans-serif;font-size:12px;outline:none;}
+.search:focus{border-color:var(--accent);}
+.search::placeholder{color:var(--text3);}
+.fbtn{padding:7px 13px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text2);font-family:'Pretendard',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .18s;}
+.fbtn:hover{border-color:var(--accent);color:var(--text);}
+.fbtn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.fbtn.on-up{background:var(--up);border-color:var(--up);color:#fff;}
+.fbtn.on-dn{background:var(--down);border-color:var(--down);color:#fff;}
+.sortrow{padding:0 28px 12px;display:flex;gap:6px;align-items:center;}
+.slbl{font-size:10px;color:var(--text3);font-weight:700;margin-right:3px;}
+.sbtn{padding:4px 11px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--text3);font-family:'Pretendard',sans-serif;font-size:10px;font-weight:700;cursor:pointer;transition:all .15s;}
+.sbtn.on{background:var(--surface2);color:var(--text);border-color:var(--accent);}
+
+/* ── 거래처 그리드 ── */
+.grid{padding:0 28px 32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;}
+
+/* ── 거래처 카드 ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;transition:all .2s;}
+.card:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 6px 20px rgba(79,142,247,.1);}
+.card.open{border-color:var(--accent2);}
+.card-top{padding:12px 14px 8px;}
+.card-name{font-size:13px;font-weight:800;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+
+/* ── 꺾은선 차트 (크기 축소, 등급 없음) ── */
+.chart-area{width:100%;height:46px;position:relative;margin-bottom:4px;margin-top:18px;}
+.chart-inner{position:absolute;left:0;width:25%;height:100%;}
+.chart-remaining{position:absolute;left:25%;right:0;top:0;bottom:0;border-left:1px dashed var(--border2);display:flex;align-items:center;padding-left:6px;}
+.remaining-label{font-size:9px;color:var(--text3);font-weight:500;opacity:.5;}
+
+.card-badges{display:flex;align-items:center;gap:6px;margin-top:2px;}
+.badge{padding:3px 8px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;}
+.b-up{background:rgba(34,211,160,.14);color:var(--up);}
+.b-dn{background:rgba(240,90,126,.13);color:var(--down);}
+.b-new{background:rgba(168,85,247,.15);color:#c084fc;}
+
+/* Detail */
+.detail{display:none;border-top:1px solid var(--border);background:var(--surface2);padding:10px 14px;}
+.card.open .detail{display:block;}
+.dtable-hdr{display:grid;grid-template-columns:minmax(70px,1fr) 55px 55px 55px 52px 48px;gap:3px;padding:4px 6px;font-size:9px;color:var(--text3);font-weight:700;letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--border);margin-bottom:4px;}
+.dtable-hdr>div:not(:first-child){text-align:right;}
+.drow{display:grid;grid-template-columns:minmax(70px,1fr) 55px 55px 55px 52px 48px;gap:3px;padding:4px 6px;border-radius:5px;align-items:center;transition:background .12s;}
+.drow:hover{background:rgba(255,255,255,.03);}
+.drow-bar{padding:1px 6px 5px;display:flex;gap:3px;}
+.dbar-wrap{flex:1;height:2px;background:var(--border);border-radius:2px;overflow:hidden;}
+.dbar-fill{height:100%;border-radius:2px;}
+.dbar-jan{background:var(--jan);opacity:.7;} .dbar-feb{background:var(--feb);opacity:.85;} .dbar-mar{background:var(--mar);}
+.pname{font-size:11px;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:4px;}
+.pdot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.pname-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.vtag{font-size:8px;padding:1px 4px;border-radius:3px;font-weight:800;flex-shrink:0;}
+.tag-new{background:rgba(192,132,252,.2);color:#c084fc;}
+.tag-gone{background:rgba(240,90,126,.15);color:var(--down);}
+.vc{font-size:9px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+.vc.vjan{color:var(--jan);opacity:.85;} .vc.vfeb{color:var(--feb);opacity:.9;} .vc.vmar{color:var(--mar);}
+.vc.vup{color:var(--up);} .vc.vdn{color:var(--down);} .vc.vgray{color:var(--text3);} .vc.vnew{color:#c084fc;}
+.vpc{font-size:8px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;}
+.dtotal{display:grid;grid-template-columns:minmax(70px,1fr) 55px 55px 55px 52px 48px;gap:3px;padding:6px 6px 4px;border-top:1px solid var(--border);margin-top:3px;align-items:center;}
+.dtotal .pname{color:var(--text);font-weight:800;font-size:11px;}
+.dtotal .vc{font-size:11px;font-weight:800;}
+
+.empty{grid-column:1/-1;text-align:center;padding:50px;color:var(--text3);font-size:13px;}
+@media(max-width:700px){
+  .qtr-grid,.summary{grid-template-columns:repeat(2,1fr);padding:0 16px 14px;}
+  .grid{padding:0 16px 24px;grid-template-columns:1fr;}
+  .header,.controls,.sortrow{padding-left:16px;padding-right:16px;}
+}
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="hdr-row">
+    <div>
+      <div class="hdr-title">서부1 홍지수 <span>실적 대시보드</span></div>
+      <div class="hdr-sub">분기별 등급 현황 · 거래처별 월별 누적 추이 · 품목 증감 분석</div>
+    </div>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dot" style="background:var(--jan)"></div>1월</div>
+      <div class="leg-item"><div class="leg-dot" style="background:var(--feb)"></div>2월</div>
+      <div class="leg-item"><div class="leg-dot" style="background:var(--mar)"></div>3월</div>
+    </div>
+  </div>
+  <!-- 분기별 요약 -->
+  <div class="qtr-grid" id="qtr-grid"></div>
+</div>
+
+<div style="padding:12px 28px 0">
+  <div class="controls">
+    <input class="search" placeholder="거래처명 검색..." id="srch">
+    <button class="fbtn on" data-f="all">전체</button>
+    <button class="fbtn" data-f="up">↑ 3월 성장</button>
+    <button class="fbtn" data-f="dn">↓ 3월 감소</button>
+    <button class="fbtn" data-f="new">★ 신규</button>
+  </div>
+  <div class="sortrow">
+    <span class="slbl">정렬</span>
+    <button class="sbtn on" data-s="mar">3월↓</button>
+    <button class="sbtn" data-s="feb">2월↓</button>
+    <button class="sbtn" data-s="jan">1월↓</button>
+    <button class="sbtn" data-s="diff">2→3월 증감↓</button>
+    <button class="sbtn" data-s="name">거래처명</button>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const D = {"강서K병원": {"items": [{"product": "이지에프", "jan": 0, "feb": 176760, "mar": 0}], "jan_total": 0, "feb_total": 176760, "mar_total": 0}, "강서척정형외과": {"items": [{"product": "리포타손", "jan": 0, "feb": 0, "mar": 883800}, {"product": "스토보클로", "jan": 0, "feb": 305181, "mar": 555232}, {"product": "펙수클루", "jan": 0, "feb": 0, "mar": 14354}, {"product": "우루사", "jan": 3498, "feb": 6762, "mar": 13991}, {"product": "엘도스", "jan": 9189, "feb": 1477, "mar": 0}], "jan_total": 12687, "feb_total": 313420, "mar_total": 1467377}, "고려정형외과의원": {"items": [{"product": "펙수클루", "jan": 39962, "feb": 65548, "mar": 11871}, {"product": "엘도스", "jan": 0, "feb": 0, "mar": 5415}, {"product": "가스모틴", "jan": 2082, "feb": 2082, "mar": 0}], "jan_total": 42044, "feb_total": 67630, "mar_total": 17286}, "굿모닝신경과의원": {"items": [{"product": "올로맥스", "jan": 30088, "feb": 0, "mar": 60175}, {"product": "엘도스", "jan": 34623, "feb": 29044, "mar": 48243}, {"product": "제미메트서방", "jan": 21006, "feb": 0, "mar": 42012}, {"product": "올메텍", "jan": 0, "feb": 41742, "mar": 36269}, {"product": "다이아벡스", "jan": 5102, "feb": 16769, "mar": 19373}, {"product": "콩코르", "jan": 7906, "feb": 6776, "mar": 6776}, {"product": "프리미돈", "jan": 5415, "feb": 0, "mar": 5415}, {"product": "베아셉트", "jan": 102301, "feb": 0, "mar": 0}, {"product": "스타빅", "jan": 3782, "feb": 0, "mar": 0}, {"product": "펙수클루", "jan": 78805, "feb": 0, "mar": 0}], "jan_total": 289028, "feb_total": 94331, "mar_total": 218264}, "김정재탑내과의원": {"items": [{"product": "WISKY_OP", "jan": 0, "feb": 0, "mar": 10623455}, {"product": "WISKY_분석", "jan": 0, "feb": 0, "mar": 3000000}, {"product": "카트BP", "jan": 0, "feb": 0, "mar": 2699608}, {"product": "프리스타일리브레", "jan": 0, "feb": 0, "mar": 381818}, {"product": "펙수클루", "jan": 0, "feb": 0, "mar": 212273}, {"product": "다이아벡스", "jan": 0, "feb": 0, "mar": 19288}, {"product": "이리콜", "jan": 0, "feb": 0, "mar": 508}], "jan_total": 0, "feb_total": 0, "mar_total": 16936950}, "다나가정의원": {"items": [{"product": "제미메트서방", "jan": 343577, "feb": 246537, "mar": 534402}, {"product": "크레스토", "jan": 310612, "feb": 343976, "mar": 421379}, {"product": "세비카", "jan": 281938, "feb": 324580, "mar": 317845}, {"product": "크레젯", "jan": 181693, "feb": 329318, "mar": 272539}, {"product": "나보타", "jan": 0, "feb": 0, "mar": 241036}, {"product": "펙수클루", "jan": 224158, "feb": 201392, "mar": 148855}, {"product": "리토바젯", "jan": 55715, "feb": 92858, "mar": 130001}, {"product": "베아제", "jan": 79752, "feb": 82593, "mar": 125200}, {"product": "올메텍", "jan": 60350, "feb": 169244, "mar": 123539}, {"product": "엘도스", "jan": 65636, "feb": 50212, "mar": 54478}, {"product": "제미다파", "jan": 53657, "feb": 53657, "mar": 53657}, {"product": "세비카HCT", "jan": 0, "feb": 81983, "mar": 47872}, {"product": "제미글로", "jan": 21377, "feb": 128263, "mar": 47742}, {"product": "디에타민", "jan": 42560, "feb": 42560, "mar": 42560}, {"product": "안플원서방", "jan": 29417, "feb": 29417, "mar": 29417}, {"product": "콩코르", "jan": 22587, "feb": 45175, "mar": 22587}, {"product": "스타빅", "jan": 65110, "feb": 21073, "mar": 20263}, {"product": "푸루나졸", "jan": 0, "feb": 0, "mar": 18881}, {"product": "우루사", "jan": 23668, "feb": 26000, "mar": 12825}, {"product": "가스모틴", "jan": 21808, "feb": 49041, "mar": 9009}, {"product": "멜라킹서방", "jan": 0, "feb": 0, "mar": 8628}, {"product": "다이아벡스", "jan": 14986, "feb": 38834, "mar": 3061}, {"product": "곰실린", "jan": 1231, "feb": 3077, "mar": 861}, {"product": "넥시어드", "jan": 7847, "feb": 0, "mar": 0}, {"product": "뮤코트라서방", "jan": 1064, "feb": 0, "mar": 0}, {"product": "에어탈", "jan": 18173, "feb": 0, "mar": 0}], "jan_total": 1926916, "feb_total": 2359789, "mar_total": 2686638}, "류마내과의원": {"items": [{"product": "세비카", "jan": 1658209, "feb": 1622197, "mar": 2339296}, {"product": "세비카HCT", "jan": 1185983, "feb": 838002, "mar": 2000726}, {"product": "펙수클루", "jan": 482472, "feb": 862905, "mar": 621172}, {"product": "크레스토", "jan": 453728, "feb": 638161, "mar": 410477}, {"product": "우루사", "jan": 216626, "feb": 183670, "mar": 197466}, {"product": "다이아벡스", "jan": 115432, "feb": 137700, "mar": 192116}, {"product": "포시다파", "jan": 194142, "feb": 0, "mar": 173777}, {"product": "올메텍", "jan": 139082, "feb": 140827, "mar": 144987}, {"product": "콩코르", "jan": 36817, "feb": 42050, "mar": 116325}, {"product": "제미메트서방", "jan": 93786, "feb": 286247, "mar": 114792}, {"product": "푸루나졸", "jan": 92452, "feb": 0, "mar": 97890}, {"product": "넥시어드", "jan": 39235, "feb": 31388, "mar": 23541}, {"product": "올로스타", "jan": 22216, "feb": 22216, "mar": 22216}, {"product": "크레젯", "jan": 0, "feb": 0, "mar": 10599}, {"product": "스타빅", "jan": 0, "feb": 0, "mar": 5674}, {"product": "에어탈", "jan": 32712, "feb": 35619, "mar": 5452}, {"product": "엘도스", "jan": 2954, "feb": 985, "mar": 3282}, {"product": "가스모틴", "jan": 9714, "feb": 0, "mar": 0}], "jan_total": 4775559, "feb_total": 4841968, "mar_total": 6479788}, "메디휴제일내과": {"items": [{"product": "제미메트서방", "jan": 964343, "feb": 814788, "mar": 1115382}, {"product": "릭시아나", "jan": 604204, "feb": 355455, "mar": 710794}, {"product": "리센플러스", "jan": 819473, "feb": 529243, "mar": 682895}, {"product": "세비카HCT", "jan": 695254, "feb": 416155, "mar": 611113}, {"product": "리토바젯", "jan": 697120, "feb": 687207, "mar": 548547}, {"product": "크레스토", "jan": 329791, "feb": 345803, "mar": 372831}, {"product": "클린콜", "jan": 0, "feb": 0, "mar": 344950}, {"product": "제미글로", "jan": 349161, "feb": 309969, "mar": 299281}, {"product": "세비카", "jan": 350120, "feb": 295834, "mar": 274113}, {"product": "올메텍", "jan": 307991, "feb": 195162, "mar": 218019}, {"product": "티로파", "jan": 133722, "feb": 159942, "mar": 156522}, {"product": "엘도스", "jan": 155558, "feb": 107644, "mar": 147025}, {"product": "콩코르", "jan": 103901, "feb": 102207, "mar": 124230}, {"product": "가스모틴", "jan": 75674, "feb": 83161, "mar": 113791}, {"product": "올로맥스", "jan": 91954, "feb": 256824, "mar": 101313}, {"product": "목시클", "jan": 57326, "feb": 69721, "mar": 98385}, {"product": "스타빅", "jan": 69703, "feb": 45388, "mar": 82401}, {"product": "프리스타일리브레", "jan": 0, "feb": 76364, "mar": 76364}, {"product": "다이아벡스", "jan": 126998, "feb": 134768, "mar": 71473}, {"product": "아사콜", "jan": 0, "feb": 64024, "mar": 64024}, {"product": "올로스타", "jan": 51837, "feb": 51837, "mar": 51837}, {"product": "이리콜", "jan": 22463, "feb": 0, "mar": 32620}, {"product": "우루사", "jan": 26816, "feb": 137500, "mar": 29148}, {"product": "에어탈", "jan": 10904, "feb": 10904, "mar": 13448}, {"product": "넥시어드", "jan": 11051, "feb": 23681, "mar": 0}, {"product": "리필펜160mg", "jan": 0, "feb": 16996, "mar": 0}, {"product": "베아제", "jan": 4588, "feb": 19665, "mar": 0}, {"product": "안플원서방", "jan": 58834, "feb": 117669, "mar": 0}, {"product": "크레젯", "jan": 136269, "feb": 0, "mar": 0}], "jan_total": 6255059, "feb_total": 5427913, "mar_total": 6340506}, "박기호내과의원": {"items": [{"product": "크레스토", "jan": 3339239, "feb": 3714611, "mar": 3739884}, {"product": "제미메트서방", "jan": 2407947, "feb": 1957465, "mar": 2686402}, {"product": "세비카", "jan": 757161, "feb": 1070564, "mar": 1389633}, {"product": "스토보클로", "jan": 0, "feb": 0, "mar": 866475}, {"product": "세비카HCT", "jan": 280731, "feb": 480937, "mar": 614539}, {"product": "제미글로", "jan": 513053, "feb": 577185, "mar": 299281}, {"product": "콩코르", "jan": 22587, "feb": 0, "mar": 36140}, {"product": "릭시아나", "jan": 0, "feb": 355455, "mar": 0}], "jan_total": 7320719, "feb_total": 8156216, "mar_total": 9632354}, "방내과의원": {"items": [{"product": "다이아벡스", "jan": 916935, "feb": 834943, "mar": 921583}, {"product": "릭시아나", "jan": 454193, "feb": 1066365, "mar": 473940}, {"product": "콩코르", "jan": 380784, "feb": 230767, "mar": 345021}, {"product": "세비카HCT", "jan": 349731, "feb": 184462, "mar": 310348}, {"product": "세비카", "jan": 126692, "feb": 60875, "mar": 167276}, {"product": "아사콜", "jan": 0, "feb": 64024, "mar": 64024}, {"product": "제미메트서방", "jan": 49704, "feb": 31509, "mar": 49704}, {"product": "크레스토", "jan": 77146, "feb": 0, "mar": 29026}, {"product": "에어탈", "jan": 10904, "feb": 0, "mar": 27260}, {"product": "올메텍", "jan": 24082, "feb": 48630, "mar": 24082}], "jan_total": 2390171, "feb_total": 2521576, "mar_total": 2412263}, "복복한이비인후과의원": {"items": [{"product": "펙수클루", "jan": 206645, "feb": 152357, "mar": 285451}, {"product": "엘도스", "jan": 328, "feb": 4266, "mar": 4430}], "jan_total": 206973, "feb_total": 156623, "mar_total": 289881}, "삼성바른내과의원": {"items": [{"product": "세비카", "jan": 681347, "feb": 581317, "mar": 849065}, {"product": "크레스토", "jan": 928566, "feb": 629560, "mar": 809232}, {"product": "펙수클루", "jan": 953545, "feb": 848471, "mar": 809068}, {"product": "제미메트서방", "jan": 410648, "feb": 1071400, "mar": 379881}, {"product": "우루사", "jan": 247173, "feb": 164277, "mar": 326688}, {"product": "올로맥스", "jan": 265396, "feb": 302568, "mar": 310819}, {"product": "올메텍", "jan": 108210, "feb": 208436, "mar": 261810}, {"product": "리토바젯", "jan": 376384, "feb": 271169, "mar": 255823}, {"product": "클린콜", "jan": 229788, "feb": 229788, "mar": 229967}, {"product": "세비카HCT", "jan": 233661, "feb": 419450, "mar": 195308}, {"product": "다이아벡스", "jan": 248277, "feb": 439213, "mar": 181318}, {"product": "릭시아나", "jan": 0, "feb": 0, "mar": 177728}, {"product": "스타빅", "jan": 209110, "feb": 152645, "mar": 162911}, {"product": "콩코르", "jan": 19199, "feb": 47433, "mar": 117454}, {"product": "가스모틴", "jan": 83651, "feb": 36035, "mar": 105412}, {"product": "크레젯", "jan": 199710, "feb": 63441, "mar": 99855}, {"product": "올로스타", "jan": 0, "feb": 0, "mar": 66648}, {"product": "클로아트", "jan": 56171, "feb": 0, "mar": 56171}, {"product": "대웅로수바스타틴", "jan": 0, "feb": 0, "mar": 47180}, {"product": "디에타민", "jan": 63840, "feb": 10640, "mar": 42560}, {"product": "베아제", "jan": 0, "feb": 0, "mar": 21413}, {"product": "티로파", "jan": 3420, "feb": 0, "mar": 21204}, {"product": "곰실린", "jan": 29865, "feb": 22973, "mar": 20675}, {"product": "안플원서방", "jan": 58834, "feb": 0, "mar": 0}, {"product": "에어탈", "jan": 0, "feb": 3089, "mar": 0}, {"product": "엔블로", "jan": 306987, "feb": 200106, "mar": 0}, {"product": "엘도스", "jan": 49227, "feb": 18706, "mar": 0}, {"product": "이리콜", "jan": 7488, "feb": 0, "mar": 0}, {"product": "제미글로", "jan": 21377, "feb": 42754, "mar": 0}, {"product": "프리미돈", "jan": 0, "feb": 16245, "mar": 0}], "jan_total": 5791874, "feb_total": 5779718, "mar_total": 5548190}, "삼성서울의원": {"items": [{"product": "펙수클루", "jan": 232914, "feb": 330983, "mar": 408912}, {"product": "크레스토", "jan": 166480, "feb": 163197, "mar": 212687}, {"product": "에어탈", "jan": 82688, "feb": 104677, "mar": 125576}, {"product": "디에타민", "jan": 42560, "feb": 106400, "mar": 106400}, {"product": "다이아벡스", "jan": 216870, "feb": 214110, "mar": 68620}, {"product": "세비카", "jan": 60875, "feb": 66036, "mar": 60875}, {"product": "올메텍", "jan": 72829, "feb": 84986, "mar": 60671}, {"product": "엔블로", "jan": 53441, "feb": 26720, "mar": 53441}, {"product": "우루사", "jan": 51300, "feb": 18655, "mar": 51300}, {"product": "세비카HCT", "jan": 47872, "feb": 85598, "mar": 47872}, {"product": "올로윈", "jan": 0, "feb": 1347, "mar": 35927}, {"product": "제미글로", "jan": 19952, "feb": 84084, "mar": 19952}, {"product": "콩코르", "jan": 11181, "feb": 15698, "mar": 12423}, {"product": "푸루나졸", "jan": 0, "feb": 21753, "mar": 10877}, {"product": "리토바젯", "jan": 0, "feb": 18572, "mar": 0}, {"product": "베아디핀", "jan": 0, "feb": 10675, "mar": 0}, {"product": "티로파", "jan": 2394, "feb": 0, "mar": 0}], "jan_total": 1061354, "feb_total": 1353491, "mar_total": 1275534}, "삼성편한내과의원": {"items": [{"product": "다이아벡스", "jan": 219390, "feb": 522104, "mar": 707317}, {"product": "스토보클로", "jan": 730465, "feb": 1972355, "mar": 697978}, {"product": "제미메트서방", "jan": 124667, "feb": 249334, "mar": 433510}, {"product": "세비카", "jan": 18939, "feb": 340901, "mar": 429510}, {"product": "크레스토", "jan": 164482, "feb": 235378, "mar": 411014}, {"product": "올메텍", "jan": 96823, "feb": 119855, "mar": 332934}, {"product": "디에타민", "jan": 170240, "feb": 21280, "mar": 136996}, {"product": "우루사", "jan": 140686, "feb": 108818, "mar": 133438}, {"product": "콩코르", "jan": 25599, "feb": 73409, "mar": 111781}, {"product": "제미글로", "jan": 0, "feb": 0, "mar": 87473}, {"product": "릭시아나", "jan": 110586, "feb": 0, "mar": 59327}, {"product": "세비카HCT", "jan": 0, "feb": 0, "mar": 44671}, {"product": "이리콜", "jan": 5078, "feb": 20054, "mar": 24380}, {"product": "오메크린크림30", "jan": 0, "feb": 4750, "mar": 10193}, {"product": "리토바젯", "jan": 92858, "feb": 0, "mar": 0}], "jan_total": 1899813, "feb_total": 3668237, "mar_total": 3620522}, "상쾌한이비인후과": {"items": [{"product": "엘도스", "jan": 0, "feb": 0, "mar": 2461}], "jan_total": 0, "feb_total": 0, "mar_total": 2461}, "서울강민신경과의원": {"items": [{"product": "베아셉트", "jan": 3342294, "feb": 2920464, "mar": 3675866}, {"product": "펙수클루", "jan": 3670579, "feb": 4335171, "mar": 3028753}, {"product": "프리스타일리브레", "jan": 0, "feb": 0, "mar": 1527272}, {"product": "세비카", "jan": 314697, "feb": 209681, "mar": 152188}, {"product": "우루사", "jan": 247795, "feb": 186312, "mar": 136955}, {"product": "제미메트서방", "jan": 223076, "feb": 194022, "mar": 121299}, {"product": "크레스토", "jan": 376499, "feb": 163790, "mar": 87079}, {"product": "올메텍", "jan": 30077, "feb": 84636, "mar": 84578}, {"product": "다이아벡스", "jan": 28907, "feb": 32237, "mar": 83033}, {"product": "디에타민", "jan": 85120, "feb": 21280, "mar": 63840}, {"product": "올로스타", "jan": 44432, "feb": 0, "mar": 44432}, {"product": "프리미돈", "jan": 722, "feb": 10108, "mar": 39349}, {"product": "리리베아", "jan": 14916, "feb": 7181, "mar": 37592}, {"product": "티로파", "jan": 30780, "feb": 41268, "mar": 26676}, {"product": "멜라킹서방", "jan": 40354, "feb": 57058, "mar": 22335}, {"product": "가스모틴", "jan": 1883, "feb": 27026, "mar": 0}, {"product": "릭시아나", "jan": 71021, "feb": 177728, "mar": 0}, {"product": "뮤코트라서방", "jan": 0, "feb": 11970, "mar": 0}, {"product": "에어탈", "jan": 0, "feb": 5088, "mar": 0}, {"product": "엔블로", "jan": 53441, "feb": 0, "mar": 0}, {"product": "임팩타민파워", "jan": 21802, "feb": 0, "mar": 0}, {"product": "제미다파", "jan": 0, "feb": 26829, "mar": 0}, {"product": "콩코르", "jan": 10164, "feb": 791, "mar": 0}, {"product": "크레젯", "jan": 0, "feb": 163296, "mar": 0}], "jan_total": 8608559, "feb_total": 8675936, "mar_total": 9131248}, "서울박내과": {"items": [{"product": "세비카", "jan": 78374, "feb": 148144, "mar": 116478}, {"product": "제미글로", "jan": 66982, "feb": 69120, "mar": 76958}, {"product": "리리베아", "jan": 0, "feb": 0, "mar": 71043}, {"product": "스타빅", "jan": 55114, "feb": 86724, "mar": 66731}, {"product": "디에타민", "jan": 21280, "feb": 0, "mar": 63840}, {"product": "베아제", "jan": 26875, "feb": 45885, "mar": 49818}, {"product": "올메텍", "jan": 35437, "feb": 46675, "mar": 41444}, {"product": "스피틴", "jan": 0, "feb": 17178, "mar": 17178}, {"product": "다이아벡스", "jan": 57147, "feb": 32362, "mar": 14723}, {"product": "콩코르", "jan": 0, "feb": 3388, "mar": 3388}, {"product": "가스모틴", "jan": 0, "feb": 0, "mar": 2379}, {"product": "우루사", "jan": 0, "feb": 9327, "mar": 2332}, {"product": "제미메트서방", "jan": 66272, "feb": 109169, "mar": 0}, {"product": "크레스토", "jan": 17182, "feb": 29026, "mar": 0}, {"product": "펙수클루", "jan": 0, "feb": 26268, "mar": 0}, {"product": "포시다파", "jan": 20365, "feb": 0, "mar": 0}, {"product": "푸루나졸", "jan": 47202, "feb": 2719, "mar": 0}], "jan_total": 492229, "feb_total": 625986, "mar_total": 526313}, "서울안심내과의원": {"items": [{"product": "모비케어", "jan": 0, "feb": 714182, "mar": 360000}, {"product": "콩코르", "jan": 139404, "feb": 91285, "mar": 195446}, {"product": "카트BP", "jan": 0, "feb": 0, "mar": 195000}, {"product": "우루사", "jan": 70935, "feb": 34700, "mar": 148029}, {"product": "펙수클루", "jan": 0, "feb": 69129, "mar": 106725}, {"product": "안플원서방", "jan": 0, "feb": 0, "mar": 96041}, {"product": "베아제", "jan": 0, "feb": 0, "mar": 95115}, {"product": "크레젯", "jan": 0, "feb": 0, "mar": 74149}, {"product": "스타빅", "jan": 76177, "feb": 50784, "mar": 47042}, {"product": "가스모틴", "jan": 0, "feb": 0, "mar": 32363}, {"product": "크레스토", "jan": 48446, "feb": 27281, "mar": 32268}, {"product": "디에타민", "jan": 0, "feb": 0, "mar": 23158}, {"product": "다이아벡스", "jan": 27749, "feb": 0, "mar": 20010}, {"product": "오메크린크림30", "jan": 0, "feb": 0, "mar": 5169}, {"product": "세비카", "jan": 0, "feb": 57927, "mar": 0}, {"product": "제미메트서방", "jan": 36854, "feb": 0, "mar": 0}], "jan_total": 399564, "feb_total": 1045289, "mar_total": 1430516}, "서울제일신경외과의원": {"items": [{"product": "펙수클루", "jan": 26268, "feb": 0, "mar": 26268}, {"product": "베아제", "jan": 0, "feb": 6555, "mar": 6555}, {"product": "다이아벡스", "jan": 2041, "feb": 0, "mar": 2041}, {"product": "우루사", "jan": 0, "feb": 1749, "mar": 0}, {"product": "크레스토", "jan": 0, "feb": 51545, "mar": 0}], "jan_total": 28309, "feb_total": 59849, "mar_total": 34864}, "서울진내과": {"items": [{"product": "제미메트서방", "jan": 1863525, "feb": 1452965, "mar": 1581656}, {"product": "크레스토", "jan": 1089179, "feb": 1278351, "mar": 998887}, {"product": "제미글로", "jan": 1111615, "feb": 1090950, "mar": 897843}, {"product": "세비카", "jan": 412715, "feb": 350120, "mar": 585370}, {"product": "릭시아나", "jan": 426476, "feb": 71021, "mar": 485719}, {"product": "리토바젯", "jan": 427147, "feb": 547862, "mar": 455004}, {"product": "펙수클루", "jan": 477397, "feb": 684976, "mar": 445304}, {"product": "세비카HCT", "jan": 217611, "feb": 362583, "mar": 415033}, {"product": "크레젯", "jan": 509674, "feb": 346174, "mar": 353997}, {"product": "다이아벡스", "jan": 364050, "feb": 410447, "mar": 333008}, {"product": "올메텍", "jan": 252378, "feb": 116794, "mar": 213996}, {"product": "안플원서방", "jan": 220629, "feb": 117669, "mar": 161794}, {"product": "우루사", "jan": 238662, "feb": 106797, "mar": 151374}, {"product": "가스모틴", "jan": 188392, "feb": 243396, "mar": 139733}, {"product": "콩코르", "jan": 106160, "feb": 82895, "mar": 88090}, {"product": "엔블로", "jan": 17814, "feb": 53441, "mar": 71254}, {"product": "올로맥스", "jan": 63557, "feb": 60175, "mar": 63557}, {"product": "스타빅", "jan": 72945, "feb": 95369, "mar": 45118}, {"product": "푸루나졸", "jan": 21753, "feb": 0, "mar": 21753}, {"product": "멜라킹서방", "jan": 34511, "feb": 0, "mar": 17255}, {"product": "엘도스", "jan": 28224, "feb": 55135, "mar": 5087}, {"product": "올로스타", "jan": 0, "feb": 59942, "mar": 0}, {"product": "제미다파", "jan": 53657, "feb": 107314, "mar": 0}, {"product": "클로아트", "jan": 168513, "feb": 0, "mar": 0}, {"product": "클린콜", "jan": 344682, "feb": 0, "mar": 0}, {"product": "티로파", "jan": 0, "feb": 10260, "mar": 0}], "jan_total": 8711266, "feb_total": 7704638, "mar_total": 7530834}, "서울하내과의원": {"items": [{"product": "크레스토", "jan": 1212015, "feb": 821341, "mar": 1101932}, {"product": "가스모틴", "jan": 895623, "feb": 803450, "mar": 819955}, {"product": "티로파", "jan": 528276, "feb": 499320, "mar": 606024}, {"product": "엘도스", "jan": 376589, "feb": 431067, "mar": 525091}, {"product": "콩코르", "jan": 489993, "feb": 406082, "mar": 508854}, {"product": "릭시아나", "jan": 288314, "feb": 110586, "mar": 466041}, {"product": "우루사", "jan": 461855, "feb": 549843, "mar": 355680}, {"product": "크레젯", "jan": 0, "feb": 0, "mar": 272539}, {"product": "세비카", "jan": 309536, "feb": 81167, "mar": 270673}, {"product": "세비카HCT", "jan": 40992, "feb": 65103, "mar": 236299}, {"product": "올메텍", "jan": 231218, "feb": 224590, "mar": 205133}, {"product": "제미메트서방", "jan": 97039, "feb": 236947, "mar": 164959}, {"product": "리토바젯", "jan": 70030, "feb": 125745, "mar": 111430}, {"product": "다이아벡스", "jan": 62105, "feb": 49111, "mar": 91254}, {"product": "올로윈", "jan": 61413, "feb": 65343, "mar": 44011}, {"product": "푸루나졸", "jan": 114857, "feb": 22027, "mar": 15734}, {"product": "베아제", "jan": 13110, "feb": 13110, "mar": 13110}, {"product": "대웅레보플록사신", "jan": 0, "feb": 0, "mar": 2910}, {"product": "리센플러스", "jan": 0, "feb": 17072, "mar": 0}, {"product": "스타빅", "jan": 2702, "feb": 0, "mar": 0}, {"product": "에어탈", "jan": 11267, "feb": 0, "mar": 0}, {"product": "올로스타", "jan": 44432, "feb": 0, "mar": 0}, {"product": "제미글로", "jan": 64132, "feb": 64132, "mar": 0}, {"product": "클로아트", "jan": 0, "feb": 56171, "mar": 0}, {"product": "타오르", "jan": 0, "feb": 28500, "mar": 0}], "jan_total": 5375498, "feb_total": 4670707, "mar_total": 5811629}, "세란내과의원": {"items": [{"product": "크레젯", "jan": 13294704, "feb": 11313106, "mar": 16865774}, {"product": "세비카", "jan": 3145921, "feb": 3054150, "mar": 3776415}, {"product": "올메텍", "jan": 2581773, "feb": 3445031, "mar": 3357514}, {"product": "세비카HCT", "jan": 2880190, "feb": 1564980, "mar": 2572821}, {"product": "크레스토", "jan": 2619796, "feb": 3025261, "mar": 2513928}, {"product": "펙수클루", "jan": 1959681, "feb": 1865418, "mar": 1737635}, {"product": "스토보클로", "jan": 1388081, "feb": 0, "mar": 1388081}, {"product": "제미다파", "jan": 1518513, "feb": 1210266, "mar": 1322817}, {"product": "다이아벡스", "jan": 1041218, "feb": 1021783, "mar": 1110514}, {"product": "가스모틴", "jan": 955575, "feb": 877912, "mar": 987871}, {"product": "제미메트서방", "jan": 1374504, "feb": 1247971, "mar": 937857}, {"product": "베아제", "jan": 773301, "feb": 531266, "mar": 856268}, {"product": "우루사", "jan": 497296, "feb": 523493, "mar": 539816}, {"product": "넥시어드", "jan": 380986, "feb": 317685, "mar": 504030}, {"product": "제미글로", "jan": 82662, "feb": 282796, "mar": 319233}, {"product": "티로파", "jan": 193838, "feb": 205200, "mar": 171724}, {"product": "카트BP", "jan": 0, "feb": 0, "mar": 170000}, {"product": "뮤코트라", "jan": 289007, "feb": 234615, "mar": 162364}, {"product": "올로스타", "jan": 59942, "feb": 59942, "mar": 89913}, {"product": "엔블로", "jan": 68709, "feb": 50289, "mar": 73333}, {"product": "뮤코트라서방", "jan": 71132, "feb": 36379, "mar": 50301}, {"product": "스타빅", "jan": 46604, "feb": 74923, "mar": 37915}, {"product": "엘도스", "jan": 13179, "feb": 20793, "mar": 27319}, {"product": "에어탈", "jan": 8856, "feb": 20911, "mar": 20002}, {"product": "콩코르", "jan": 20247, "feb": 18977, "mar": 10332}, {"product": "클로아트", "jan": 65533, "feb": 16227, "mar": 7323}, {"product": "이리콜", "jan": 8403, "feb": 0, "mar": 6529}, {"product": "모비케어", "jan": 0, "feb": 2678182, "mar": 0}], "jan_total": 35339649, "feb_total": 33697556, "mar_total": 39617630}, "세란내과의원-폐업": {"items": [{"product": "모비케어", "jan": 0, "feb": 0, "mar": 240000}], "jan_total": 0, "feb_total": 0, "mar_total": 240000}, "안재민가정의학과의원": {"items": [{"product": "다이아벡스", "jan": 194834, "feb": 239996, "mar": 186964}, {"product": "크레스토", "jan": 143961, "feb": 279074, "mar": 120272}, {"product": "릭시아나", "jan": 77388, "feb": 195873, "mar": 105035}, {"product": "세비카HCT", "jan": 9565, "feb": 0, "mar": 61487}, {"product": "우루사", "jan": 58684, "feb": 73841, "mar": 52855}, {"product": "콩코르", "jan": 13326, "feb": 13101, "mar": 32526}, {"product": "제미메트서방", "jan": 21006, "feb": 19606, "mar": 19606}, {"product": "올메텍", "jan": 12041, "feb": 36123, "mar": 12041}, {"product": "디에타민", "jan": 42560, "feb": 47880, "mar": 10640}, {"product": "제미글로", "jan": 0, "feb": 42754, "mar": 9976}, {"product": "스타빅", "jan": 22964, "feb": 5674, "mar": 5674}, {"product": "가스모틴", "jan": 4163, "feb": 0, "mar": 2082}, {"product": "베아디핀", "jan": 0, "feb": 10675, "mar": 0}, {"product": "베아제", "jan": 19665, "feb": 0, "mar": 0}, {"product": "세비카", "jan": 0, "feb": 47172, "mar": 0}, {"product": "엘도스", "jan": 9353, "feb": 0, "mar": 0}, {"product": "올로스타", "jan": 89913, "feb": 0, "mar": 0}, {"product": "티로파", "jan": 2280, "feb": 2280, "mar": 0}], "jan_total": 721704, "feb_total": 1014049, "mar_total": 619156}, "연세내과의원": {"items": [{"product": "크레스토", "jan": 312134, "feb": 143961, "mar": 307101}, {"product": "릭시아나", "jan": 0, "feb": 355455, "mar": 236970}, {"product": "제미메트서방", "jan": 281357, "feb": 320116, "mar": 229584}, {"product": "세비카", "jan": 101459, "feb": 147202, "mar": 214667}, {"product": "올메텍", "jan": 322889, "feb": 306388, "mar": 145570}, {"product": "콩코르", "jan": 156605, "feb": 147758, "mar": 139476}, {"product": "푸루나졸", "jan": 43507, "feb": 0, "mar": 76137}, {"product": "크레젯", "jan": 45423, "feb": 0, "mar": 45423}, {"product": "가스모틴", "jan": 22898, "feb": 30414, "mar": 38659}, {"product": "스타빅", "jan": 32420, "feb": 0, "mar": 32420}, {"product": "세비카HCT", "jan": 0, "feb": 205454, "mar": 20496}, {"product": "다이아벡스", "jan": 24271, "feb": 41589, "mar": 20131}, {"product": "에어탈", "jan": 1090, "feb": 0, "mar": 11994}, {"product": "우루사", "jan": 9327, "feb": 9327, "mar": 9327}, {"product": "리토바젯", "jan": 0, "feb": 18572, "mar": 0}, {"product": "베아제", "jan": 0, "feb": 18354, "mar": 0}, {"product": "이리콜", "jan": 1248, "feb": 1248, "mar": 0}, {"product": "제미글로", "jan": 0, "feb": 42754, "mar": 0}, {"product": "제미다파", "jan": 0, "feb": 26829, "mar": 0}], "jan_total": 1354629, "feb_total": 1815421, "mar_total": 1527956}, "연세든든내과": {"items": [{"product": "모비케어", "jan": 0, "feb": 0, "mar": 2738182}, {"product": "스토보클로", "jan": 0, "feb": 790785, "mar": 2406007}, {"product": "제미메트서방", "jan": 1625124, "feb": 1466284, "mar": 1983181}, {"product": "펙수클루", "jan": 862439, "feb": 732268, "mar": 1263513}, {"product": "크레젯", "jan": 734190, "feb": 610933, "mar": 1121544}, {"product": "올메텍", "jan": 650402, "feb": 493216, "mar": 726401}, {"product": "가스모틴", "jan": 730616, "feb": 712012, "mar": 719103}, {"product": "세비카", "jan": 837471, "feb": 274113, "mar": 600501}, {"product": "크레스토", "jan": 517762, "feb": 462710, "mar": 557577}, {"product": "세비카HCT", "jan": 363035, "feb": 421053, "mar": 515019}, {"product": "스타빅", "jan": 464148, "feb": 456043, "mar": 477656}, {"product": "카트BP", "jan": 0, "feb": 0, "mar": 315000}, {"product": "리토바젯", "jan": 102683, "feb": 179273, "mar": 288224}, {"product": "우루사", "jan": 702888, "feb": 531616, "mar": 287397}, {"product": "뮤코트라", "jan": 183877, "feb": 219678, "mar": 245981}, {"product": "콩코르", "jan": 0, "feb": 0, "mar": 156530}, {"product": "다이아벡스", "jan": 656123, "feb": 500167, "mar": 119668}, {"product": "릭시아나", "jan": 191551, "feb": 59243, "mar": 118485}, {"product": "아사콜", "jan": 23674, "feb": 88382, "mar": 82858}, {"product": "곰실린", "jan": 110269, "feb": 41351, "mar": 80405}, {"product": "멜라킹서방", "jan": 33361, "feb": 17255, "mar": 44289}, {"product": "제미글로", "jan": 106886, "feb": 64132, "mar": 42754}, {"product": "엔블로", "jan": 39784, "feb": 0, "mar": 35627}, {"product": "디에타민", "jan": 21280, "feb": 0, "mar": 21280}, {"product": "대웅로수바스타틴", "jan": 0, "feb": 16867, "mar": 0}, {"product": "리필펜160mg", "jan": 16996, "feb": 0, "mar": 0}, {"product": "뮤코트라서방", "jan": 0, "feb": 5320, "mar": 0}, {"product": "베아제", "jan": 112527, "feb": 121704, "mar": 0}, {"product": "엘도스", "jan": 158184, "feb": 35444, "mar": 0}, {"product": "클로아트", "jan": 168513, "feb": 0, "mar": 0}, {"product": "티로파", "jan": 173964, "feb": 134634, "mar": 0}], "jan_total": 9587747, "feb_total": 8434483, "mar_total": 14947180}, "연세소통의원(임)": {"items": [{"product": "에어탈", "jan": 20717, "feb": 0, "mar": 0}], "jan_total": 20717, "feb_total": 0, "mar_total": 0}, "연세의원(화곡)": {"items": [{"product": "제미글로", "jan": 0, "feb": 0, "mar": 64132}, {"product": "엘도스", "jan": 0, "feb": 8369, "mar": 10830}], "jan_total": 0, "feb_total": 8369, "mar_total": 74962}, "연세정성내과의원": {"items": [{"product": "세비카HCT", "jan": 352773, "feb": 316261, "mar": 429946}, {"product": "올메텍", "jan": 440276, "feb": 376830, "mar": 429197}, {"product": "세비카", "jan": 264988, "feb": 606254, "mar": 380149}, {"product": "펙수클루", "jan": 359002, "feb": 180377, "mar": 360753}, {"product": "세벨머", "jan": 389880, "feb": 350006, "mar": 239245}, {"product": "모비케어", "jan": 0, "feb": 0, "mar": 210000}, {"product": "크레스토", "jan": 82070, "feb": 0, "mar": 160971}, {"product": "안플원서방", "jan": 88252, "feb": 0, "mar": 117669}, {"product": "엔블로", "jan": 124695, "feb": 178136, "mar": 106881}, {"product": "베아제", "jan": 93518, "feb": 102695, "mar": 98325}, {"product": "제미글로", "jan": 106886, "feb": 106886, "mar": 85509}, {"product": "스타빅", "jan": 130491, "feb": 119954, "mar": 81050}, {"product": "제미메트서방", "jan": 78845, "feb": 72780, "mar": 72780}, {"product": "우루사", "jan": 34977, "feb": 14574, "mar": 50134}, {"product": "올로맥스", "jan": 37755, "feb": 37755, "mar": 37755}, {"product": "콩코르", "jan": 30493, "feb": 0, "mar": 24281}, {"product": "릭시아나", "jan": 0, "feb": 0, "mar": 15782}, {"product": "오메크린크림30", "jan": 0, "feb": 0, "mar": 14250}, {"product": "다이아벡스", "jan": 1429, "feb": 41910, "mar": 11415}, {"product": "멜라킹서방", "jan": 8628, "feb": 8628, "mar": 8628}, {"product": "엘도스", "jan": 40366, "feb": 4923, "mar": 4923}, {"product": "티로파", "jan": 5130, "feb": 13680, "mar": 912}, {"product": "올로스타", "jan": 89913, "feb": 0, "mar": 0}, {"product": "카트BP", "jan": 0, "feb": 535637, "mar": 0}], "jan_total": 2760366, "feb_total": 3067286, "mar_total": 2940556}, "열린성모이비인후과의원": {"items": [{"product": "펙수클루", "jan": 1167305, "feb": 1061739, "mar": 1047095}, {"product": "가스모틴", "jan": 0, "feb": 0, "mar": 5948}], "jan_total": 1167305, "feb_total": 1061739, "mar_total": 1053043}, "이종현내과": {"items": [{"product": "크레스토", "jan": 465418, "feb": 276918, "mar": 262235}, {"product": "가스모틴", "jan": 95677, "feb": 74642, "mar": 146707}, {"product": "릭시아나", "jan": 236970, "feb": 402802, "mar": 118485}, {"product": "티로파", "jan": 101574, "feb": 93024, "mar": 110124}, {"product": "에어탈", "jan": 71602, "feb": 60335, "mar": 82506}, {"product": "다이아벡스", "jan": 81808, "feb": 52216, "mar": 71944}, {"product": "엘도스", "jan": 37741, "feb": 21168, "mar": 68918}, {"product": "제미메트서방", "jan": 48520, "feb": 66272, "mar": 60650}, {"product": "리토바젯", "jan": 55715, "feb": 55715, "mar": 55715}, {"product": "크레젯", "jan": 45423, "feb": 0, "mar": 45423}, {"product": "우루사", "jan": 27982, "feb": 0, "mar": 37309}, {"product": "디에타민", "jan": 45600, "feb": 159600, "mar": 33440}, {"product": "세비카HCT", "jan": 22303, "feb": 22303, "mar": 22303}, {"product": "임팩타민파워", "jan": 0, "feb": 0, "mar": 21802}, {"product": "액시드", "jan": 0, "feb": 0, "mar": 17959}, {"product": "올메텍", "jan": 40467, "feb": 0, "mar": 16152}, {"product": "콩코르", "jan": 0, "feb": 0, "mar": 11294}, {"product": "세비카", "jan": 106619, "feb": 40583, "mar": 0}], "jan_total": 1483419, "feb_total": 1325579, "mar_total": 1182966}, "이지정신건강의학과의원": {"items": [{"product": "펙수클루", "jan": 213485, "feb": 216802, "mar": 201303}, {"product": "가스모틴", "jan": 49960, "feb": 41137, "mar": 72858}, {"product": "우루사", "jan": 0, "feb": 0, "mar": 3498}, {"product": "디에타민", "jan": 21280, "feb": 0, "mar": 0}], "jan_total": 284725, "feb_total": 257939, "mar_total": 277659}, "정기수내과": {"items": [{"product": "제미메트서방", "jan": 1335417, "feb": 1091186, "mar": 1667814}, {"product": "세비카", "jan": 74675, "feb": 190201, "mar": 237469}, {"product": "릭시아나", "jan": 132308, "feb": 67142, "mar": 199450}, {"product": "세비카HCT", "jan": 156218, "feb": 261199, "mar": 180752}, {"product": "제미글로", "jan": 144652, "feb": 216622, "mar": 164604}, {"product": "크레스토", "jan": 135778, "feb": 175039, "mar": 157195}, {"product": "다이아벡스", "jan": 155976, "feb": 133910, "mar": 156389}, {"product": "우루사", "jan": 140220, "feb": 82585, "mar": 154250}, {"product": "올메텍", "jan": 86437, "feb": 18355, "mar": 150038}, {"product": "올로스타", "jan": 49616, "feb": 25178, "mar": 74794}, {"product": "베아제", "jan": 33212, "feb": 55280, "mar": 71012}, {"product": "디에타민", "jan": 75240, "feb": 49400, "mar": 49400}, {"product": "콩코르", "jan": 35311, "feb": 37947, "mar": 37231}, {"product": "리토바젯", "jan": 0, "feb": 21048, "mar": 21048}, {"product": "가스모틴", "jan": 20916, "feb": 18735, "mar": 20024}, {"product": "스타빅", "jan": 15400, "feb": 34581, "mar": 19182}, {"product": "엘도스", "jan": 17722, "feb": 14932, "mar": 12799}, {"product": "에어탈", "jan": 12176, "feb": 0, "mar": 11449}, {"product": "올로맥스", "jan": 0, "feb": 67196, "mar": 0}, {"product": "크레젯", "jan": 50723, "feb": 0, "mar": 0}, {"product": "타오르필름20m", "jan": 0, "feb": 68970, "mar": 0}], "jan_total": 2671997, "feb_total": 2629506, "mar_total": 3384900}, "정내과의원": {"items": [{"product": "세비카", "jan": 564796, "feb": 377974, "mar": 1057262}, {"product": "크레스토", "jan": 734778, "feb": 948635, "mar": 1003810}, {"product": "릭시아나", "jan": 101062, "feb": 548025, "mar": 565746}, {"product": "우루사", "jan": 785045, "feb": 860825, "mar": 528545}, {"product": "다이아벡스", "jan": 186608, "feb": 152117, "mar": 333355}, {"product": "올메텍", "jan": 321954, "feb": 234839, "mar": 295428}, {"product": "펙수클루", "jan": 244194, "feb": 350096, "mar": 280513}, {"product": "가스모틴", "jan": 78397, "feb": 48659, "mar": 173022}, {"product": "제미메트서방", "jan": 180298, "feb": 20002, "mar": 161732}, {"product": "콩코르", "jan": 90349, "feb": 132959, "mar": 79782}, {"product": "크레젯", "jan": 68135, "feb": 113558, "mar": 68135}, {"product": "에어탈", "jan": 26934, "feb": 11523, "mar": 62680}, {"product": "세비카HCT", "jan": 97391, "feb": 20978, "mar": 34694}, {"product": "엘도스", "jan": 16200, "feb": 17883, "mar": 24279}, {"product": "티로파", "jan": 26542, "feb": 23544, "mar": 18402}, {"product": "토브라점안액", "jan": 31245, "feb": 2840, "mar": 2840}, {"product": "디에타민", "jan": 186172, "feb": 91219, "mar": 0}, {"product": "리토바젯", "jan": 74286, "feb": 0, "mar": 0}, {"product": "베아셉트", "jan": 27153, "feb": 27153, "mar": 0}, {"product": "스타빅", "jan": 5403, "feb": 27017, "mar": 0}, {"product": "스피틴", "jan": 55342, "feb": 0, "mar": 0}, {"product": "제미글로", "jan": 0, "feb": 22438, "mar": 0}, {"product": "호이스타", "jan": 0, "feb": 25080, "mar": 0}], "jan_total": 3902283, "feb_total": 4057364, "mar_total": 4690226}, "푸른정형외과": {"items": [{"product": "스토보클로", "jan": 1850775, "feb": 1388081, "mar": 1388081}, {"product": "크레젯", "jan": 296483, "feb": 391013, "mar": 547831}, {"product": "크레스토", "jan": 219858, "feb": 331184, "mar": 378645}, {"product": "세비카", "jan": 301842, "feb": 155166, "mar": 200752}, {"product": "가스모틴", "jan": 224120, "feb": 154255, "mar": 185208}, {"product": "올메텍", "jan": 70664, "feb": 98106, "mar": 142555}, {"product": "펙수클루", "jan": 183609, "feb": 202287, "mar": 137692}, {"product": "우루사", "jan": 63508, "feb": 97556, "mar": 96162}, {"product": "트라세타세미", "jan": 49839, "feb": 33226, "mar": 57709}, {"product": "베아제", "jan": 49938, "feb": 41615, "mar": 48186}, {"product": "다이아벡스", "jan": 29940, "feb": 10728, "mar": 47141}, {"product": "에어탈", "jan": 26997, "feb": 43611, "mar": 38474}, {"product": "푸루나졸", "jan": 31073, "feb": 0, "mar": 35979}, {"product": "리센플러스", "jan": 0, "feb": 0, "mar": 30120}, {"product": "올로맥스", "jan": 0, "feb": 11461, "mar": 13270}, {"product": "안플원", "jan": 0, "feb": 0, "mar": 11239}, {"product": "넥시어드", "jan": 0, "feb": 25257, "mar": 0}, {"product": "대웅로수바스타틴", "jan": 6425, "feb": 0, "mar": 0}, {"product": "디에타민", "jan": 0, "feb": 24318, "mar": 0}, {"product": "리카프리", "jan": 28423, "feb": 4737, "mar": 0}, {"product": "릭시아나", "jan": 42124, "feb": 0, "mar": 0}, {"product": "뮤코트라", "jan": 1855, "feb": 11132, "mar": 0}, {"product": "뮤코트라서방", "jan": 6079, "feb": 1520, "mar": 0}, {"product": "세비카HCT", "jan": 83294, "feb": 0, "mar": 0}, {"product": "올로스타", "jan": 42312, "feb": 0, "mar": 0}, {"product": "티로파", "jan": 13027, "feb": 13027, "mar": 0}, {"product": "프리스타일리브레", "jan": 0, "feb": 763636, "mar": 0}], "jan_total": 3622185, "feb_total": 3801915, "mar_total": 3359042}, "홍사민연세안과": {"items": [{"product": "프리스타일리브레", "jan": 152727, "feb": 0, "mar": 916364}, {"product": "페라미빅트프리믹", "jan": 46422, "feb": 0, "mar": 0}], "jan_total": 199149, "feb_total": 0, "mar_total": 916364}, "화곡탑정형외과의원": {"items": [{"product": "스토보클로", "jan": 0, "feb": 92539, "mar": 92539}, {"product": "에어탈", "jan": 0, "feb": 2544, "mar": 2544}, {"product": "우루사", "jan": 3498, "feb": 0, "mar": 0}], "jan_total": 3498, "feb_total": 95083, "mar_total": 95083}};
+
+// ── 상수 ──
+const PALETTE = ['#4f8ef7','#00d4aa','#f59e0b','#f05a7e','#a78bfa','#34d399','#fb923c','#60a5fa','#e879f9','#86efac','#fbbf24','#67e8f9'];
+const MCOLOR = {jan:'#f59e0b',feb:'#60a5fa',mar:'#34d399'};
+const MLABEL = {jan:'1월',feb:'2월',mar:'3월'};
+
+// 분기 등급 기준 (표 이미지 기반)
+const QTHR = {
+  '1Q':[['S',14.1],['A+',12.5],['A',10.9],['B+',9.3],['B',7.7],['C+',4.7],['C',3.9]],
+  '2Q':[['S',19.5],['A+',17.3],['A',15.1],['B+',12.9],['B',10.7],['C+',6.5],['C',5.4]],
+  '3Q':[['S',23.8],['A+',21.2],['A',18.5],['B+',15.8],['B',13.1],['C+',7.9],['C',6.5]],
+  '4Q':[['S',29.3],['A+',26.0],['A',22.7],['B+',19.4],['B',16.1],['C+',9.7],['C',8.0]],
+};
+
+// 현재 입력된 월 데이터 (추가될수록 여기에 key 추가)
+const AVAILABLE_MONTHS = ['jan','feb','mar']; // ← 4월 추가 시 'apr' 추가
+const QTR_MONTHS = {
+  '1Q':['jan','feb','mar'],
+  '2Q':['apr','may','jun'],
+  '3Q':['jul','aug','sep'],
+  '4Q':['oct','nov','dec'],
+};
+const MONTH_LABEL = {jan:'1월',feb:'2월',mar:'3월',apr:'4월',may:'5월',jun:'6월',jul:'7월',aug:'8월',sep:'9월',oct:'10월',nov:'11월',dec:'12월'};
+const MONTH_COLOR = {jan:'#f59e0b',feb:'#60a5fa',mar:'#34d399',apr:'#f472b6',may:'#a78bfa',jun:'#38bdf8',jul:'#fb923c',aug:'#34d399',sep:'#60a5fa',oct:'#818cf8',nov:'#a78bfa',dec:'#c084fc'};
+
+// ── 전체 월별 합계 계산 ──
+function calcTotals() {
+  const t = {jan:0,feb:0,mar:0};
+  Object.values(D).forEach(d=>{
+    t.jan += d.jan_total||0;
+    t.feb += d.feb_total||0;
+    t.mar += d.mar_total||0;
+  });
+  return t;
+}
+
+// ── 숫자 포맷 (십만/백만/천만 단위) ──
+function fmtSmart(n, sign=false) {
+  if(n===0||n===undefined||n===null) return '—';
+  const prefix = sign && n>0 ? '+' : '';
+  const a = Math.abs(n);
+  if(a >= 10_000_000) return prefix+(n/10_000_000).toFixed(1)+'천만';
+  if(a >= 1_000_000)  return prefix+(n/1_000_000).toFixed(1)+'백만';
+  if(a >= 100_000)    return prefix+(n/100_000).toFixed(1)+'십만';
+  if(a >= 10_000)     return prefix+(n/10_000).toFixed(1)+'만';
+  return prefix+Math.round(n/1000)+'천';
+}
+function fmtSmartFull(n) {
+  if(n===0||!n) return '—';
+  const a = Math.abs(n);
+  if(a >= 10_000_000) return (n/10_000_000).toFixed(1)+'천만원';
+  if(a >= 1_000_000)  return (n/1_000_000).toFixed(1)+'백만원';
+  if(a >= 100_000)    return (n/100_000).toFixed(1)+'십만원';
+  return Math.round(n/1000)+'천원';
+}
+function fmtPct(p, sign=true) {
+  if(p===null||p===undefined) return '';
+  if(Math.abs(p)>999) return (p>0?'+':'')+Math.round(p)+'%';
+  return (sign&&p>0?'+':'')+p.toFixed(1)+'%';
+}
+function getGrade(pct, qtr) {
+  for(const [g,t] of (QTHR[qtr]||QTHR['1Q'])) {
+    if(pct >= t) return {grade:g, threshold:t};
+  }
+  return {grade:'C 미만', threshold:0};
+}
+function gradeColorClass(g) {
+  if(g==='S') return 'grade-s';
+  if(g.startsWith('A')) return 'grade-a';
+  if(g.startsWith('B')) return 'grade-b';
+  return 'grade-c';
+}
+
+// ── 분기 요약 렌더 ──
+function renderQtrCards() {
+  const totals = calcTotals();
+  const grid = document.getElementById('qtr-grid');
+  grid.innerHTML = '';
+
+  const quarters = ['1Q','2Q','3Q','4Q'];
+  quarters.forEach(qtr => {
+    const months = QTR_MONTHS[qtr];
+    const availMonths = months.filter(m => AVAILABLE_MONTHS.includes(m));
+    const hasData = availMonths.length > 0;
+    const isComplete = months.every(m => AVAILABLE_MONTHS.includes(m));
+    const isInProgress = hasData && !isComplete;
+    const isLocked = !hasData;
+
+    const card = document.createElement('div');
+    card.className = `qcard ${qtr.toLowerCase()} ${isLocked?'locked':''}`;
+
+    let gradeHtml = '', pctHtml = '', subHtml = '', detailHtml = '';
+
+    if(isComplete) {
+      // 완료된 분기 → 성장률 계산 (첫 달 대비 마지막 달)
+      const firstM = months[0], lastM = months[months.length-1];
+      const firstT = totals[firstM]||0, lastT = totals[lastM]||0;
+      const growth = firstT>0 ? (lastT-firstT)/firstT*100 : 0;
+      const {grade} = getGrade(growth, qtr);
+      const gc = gradeColorClass(grade);
+      gradeHtml = `<span class="qcard-grade ${gc}">${grade}</span>`;
+      pctHtml = `<div class="qcard-pct ${growth>=0?'pct-up':'pct-dn'}">${fmtPct(growth)} (${firstM==='jan'?'1→3월':firstM+'→'+lastM})</div>`;
+      subHtml = `<div class="qcard-sub">${fmtSmartFull(lastT)} 달성</div>`;
+
+      // 월별 상세
+      let rows = '';
+      months.forEach((m,i) => {
+        const val = totals[m]||0;
+        const prev = i>0?(totals[months[i-1]]||0):0;
+        const chg = prev>0?(val-prev)/prev*100:null;
+        rows += `<div class="qd-row">
+          <div class="qd-month"><div class="qd-dot" style="background:${MONTH_COLOR[m]}"></div>${MONTH_LABEL[m]}</div>
+          <div>
+            <div class="qd-val" style="color:${MONTH_COLOR[m]}">${fmtSmartFull(val)}</div>
+            ${chg!==null?`<div class="qd-change ${chg>=0?'pct-up':'pct-dn'}">${fmtPct(chg)}</div>`:''}
+          </div>
+        </div>`;
+      });
+      detailHtml = rows;
+
+    } else if(isInProgress) {
+      // 진행 중인 분기
+      const lastAvailM = availMonths[availMonths.length-1];
+      const firstAvailM = availMonths[0];
+      const firstT = totals[firstAvailM]||0, lastT = totals[lastAvailM]||0;
+      const currentGrowth = firstT>0?(lastT-firstT)/firstT*100:0;
+      const sThreshold = QTHR[qtr][0][1]; // S등급 기준
+      const {grade} = getGrade(currentGrowth, qtr);
+      const gc = gradeColorClass(grade);
+      gradeHtml = `<span class="qcard-grade ${gc}">${grade}</span><span style="font-size:10px;color:var(--text3);font-weight:600;margin-left:4px;">진행중</span>`;
+      pctHtml = `<div class="qcard-pct ${currentGrowth>=0?'pct-up':'pct-dn'}">현재 ${fmtPct(currentGrowth)}</div>`;
+      subHtml = `<div class="qcard-sub">${availMonths.length}/${months.length}개월 입력됨</div>`;
+
+      // S등급까지 gap
+      const gapPct = sThreshold - currentGrowth;
+      const gapAmt = lastT>0 ? Math.round(lastT * (gapPct/100)) : 0;
+      const isOver = gapPct <= 0;
+      const gapClass = isOver ? 'qd-gap gap-over' : 'qd-gap';
+      const gapTxt = isOver
+        ? `S등급 초과 ${fmtPct(Math.abs(gapPct))} (+${fmtSmartFull(Math.abs(gapAmt))})`
+        : `S등급까지 ${fmtPct(gapPct,false)} 부족 (${fmtSmartFull(gapAmt)} 필요)`;
+
+      let rows = '';
+      availMonths.forEach((m,i) => {
+        const val = totals[m]||0;
+        const prev = i>0?(totals[availMonths[i-1]]||0):0;
+        const chg = prev>0?(val-prev)/prev*100:null;
+        rows += `<div class="qd-row">
+          <div class="qd-month"><div class="qd-dot" style="background:${MONTH_COLOR[m]}"></div>${MONTH_LABEL[m]}</div>
+          <div>
+            <div class="qd-val" style="color:${MONTH_COLOR[m]}">${fmtSmartFull(val)}</div>
+            ${chg!==null?`<div class="qd-change ${chg>=0?'pct-up':'pct-dn'}">${fmtPct(chg)}</div>`:''}
+          </div>
+        </div>`;
+      });
+      detailHtml = rows + `<div class="${gapClass}"><span>S등급 기준 ${sThreshold}%</span><span>${gapTxt}</span></div>`;
+
+    } else {
+      // 데이터 없음
+      gradeHtml = `<span class="qcard-grade grade-none">—</span>`;
+      pctHtml = `<div class="qcard-pct" style="color:var(--text3)">데이터 없음</div>`;
+      subHtml = `<div class="qcard-sub">실적 입력 대기</div>`;
+    }
+
+    card.innerHTML = `
+      <div class="qcard-top">
+        <div class="qcard-label">
+          <span>${qtr}</span>
+          ${isComplete?'<span style="font-size:9px;color:var(--up);font-weight:700">✓완료</span>':isInProgress?'<span style="font-size:9px;color:var(--accent);font-weight:700">진행중</span>':''}
+        </div>
+        ${gradeHtml}
+        ${pctHtml}
+        ${subHtml}
+      </div>
+      ${hasData?`<div class="qcard-detail">${detailHtml}</div>`:''}`;
+
+    if(hasData) {
+      card.addEventListener('click', () => {
+        const wasActive = card.classList.contains('active');
+        document.querySelectorAll('.qcard').forEach(c=>c.classList.remove('active'));
+        if(!wasActive) card.classList.add('active');
+      });
+    }
+    grid.appendChild(card);
+  });
+}
+
+// ── 꺾은선 SVG (등급 없음, 크기 축소) ──
+function buildSparkline(jan, feb, mar) {
+  const vals = [jan,feb,mar];
+  const maxV = Math.max(...vals, 1);
+  const svgH = 32;
+  const PAD = 5;
+  const xs = [6,50,94];
+  const ys = vals.map(v => svgH-PAD-(v/maxV)*(svgH-PAD*2));
+  const lineD = `M${xs[0]},${ys[0]} L${xs[1]},${ys[1]} L${xs[2]},${ys[2]}`;
+  const areaD = `M${xs[0]},${ys[0]} L${xs[1]},${ys[1]} L${xs[2]},${ys[2]} L${xs[2]},${svgH} L${xs[0]},${svgH} Z`;
+  const trend = mar>=feb?'up':'dn';
+  const lineColor = trend==='up'?'#22d3a0':'#f05a7e';
+  const gradId = 'g'+Math.random().toString(36).slice(2,7);
+  const colors = ['#f59e0b','#60a5fa','#34d399'];
+
+  let dots='';
+  xs.forEach((x,i)=>{
+    if(vals[i]>0){
+      dots+=`<circle cx="${x}" cy="${ys[i]}" r="2.5" fill="${colors[i]}" stroke="#080c14" stroke-width="1.2"/>`;
+      const lbl = fmtSmart(vals[i]);
+      const anchor = i===0?'start':i===2?'end':'middle';
+      dots+=`<text x="${x}" y="${ys[i]-4}" text-anchor="${anchor}" font-size="6" font-weight="700" fill="${colors[i]}" font-family="Pretendard,sans-serif">${lbl}</text>`;
+    }
+  });
+
+  return `
+    <div class="chart-area">
+      <div class="chart-inner">
+        <svg viewBox="0 0 100 ${svgH}" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.01"/>
+            </linearGradient>
+          </defs>
+          <path d="${areaD}" fill="url(#${gradId})"/>
+          <path d="${lineD}" fill="none" stroke="${lineColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          ${dots}
+        </svg>
+      </div>
+      <div class="chart-remaining">
+        <span class="remaining-label">← 4~12월</span>
+      </div>
+    </div>`;
+}
+
+// ── 거래처 카드 ──
+function getStatus(d){
+  if(d.jan_total===0&&d.feb_total===0&&d.mar_total>0)return 'new';
+  const diff=d.mar_total-d.feb_total;
+  if(diff>0)return 'up';if(diff<0)return 'dn';return 'same';
+}
+function clsDiff(d,isNew){if(isNew)return 'vnew';if(d>0)return 'vup';if(d<0)return 'vdn';return 'vgray';}
+function pctCls(p){if(p===null)return 'vnew';if(p>0)return 'vup';if(p<0)return 'vdn';return 'vgray';}
+
+let curF='all', curS='mar', srch='', expanded=new Set();
+
+function render() {
+  const grid=document.getElementById('grid');
+  let entries=Object.entries(D);
+  if(srch) entries=entries.filter(([n])=>n.includes(srch));
+  if(curF==='up') entries=entries.filter(([_,d])=>getStatus(d)==='up');
+  else if(curF==='dn') entries=entries.filter(([_,d])=>getStatus(d)==='dn');
+  else if(curF==='new') entries=entries.filter(([_,d])=>getStatus(d)==='new');
+  entries.sort((a,b)=>{
+    const[,ad]=a,[,bd]=b;
+    if(curS==='mar')return bd.mar_total-ad.mar_total;
+    if(curS==='feb')return bd.feb_total-ad.feb_total;
+    if(curS==='jan')return bd.jan_total-ad.jan_total;
+    if(curS==='diff')return(bd.mar_total-bd.feb_total)-(ad.mar_total-ad.feb_total);
+    return a[0].localeCompare(b[0]);
+  });
+  if(!entries.length){grid.innerHTML='<div class="empty">조건에 맞는 거래처가 없습니다</div>';return;}
+  grid.innerHTML='';
+
+  entries.forEach(([name,d])=>{
+    const st=getStatus(d);
+    const diff23=d.mar_total-d.feb_total;
+    const pct23=d.feb_total>0?(diff23/d.feb_total*100):null;
+    let badgeHtml='';
+    if(st==='new')badgeHtml=`<span class="badge b-new">신규</span>`;
+    else if(diff23>0)badgeHtml=`<span class="badge b-up">▲ ${fmtSmart(diff23)}</span>`;
+    else if(diff23<0)badgeHtml=`<span class="badge b-dn">▼ ${fmtSmart(Math.abs(diff23))}</span>`;
+    if(pct23!==null)badgeHtml+=`<span style="font-size:10px;font-weight:800;color:${diff23>0?'var(--up)':diff23<0?'var(--down)':'var(--neutral)'}">${fmtPct(pct23)}</span>`;
+
+    const maxPV=Math.max(...d.items.flatMap(i=>[i.jan,i.feb,i.mar]),1);
+    let prodRows='';
+    d.items.forEach((item,idx)=>{
+      const isNew=item.jan===0&&item.feb===0&&item.mar>0;
+      const isGone=item.mar===0&&(item.jan>0||item.feb>0);
+      const diff=item.mar-item.feb;
+      const p=item.feb>0?(diff/item.feb*100):null;
+      const color=PALETTE[idx%PALETTE.length];
+      const jw=Math.round(item.jan/maxPV*100);
+      const fw=Math.round(item.feb/maxPV*100);
+      const mw=Math.round(item.mar/maxPV*100);
+      const tag=isNew?'<span class="vtag tag-new">NEW</span>':isGone?'<span class="vtag tag-gone">종료</span>':'';
+      prodRows+=`
+        <div class="drow">
+          <div class="pname"><div class="pdot" style="background:${color}"></div><span class="pname-text">${item.product}</span>${tag}</div>
+          <div class="vc vjan">${item.jan?fmtSmart(item.jan):'—'}</div>
+          <div class="vc vfeb">${item.feb?fmtSmart(item.feb):'—'}</div>
+          <div class="vc vmar">${item.mar?fmtSmart(item.mar):'—'}</div>
+          <div class="vc ${clsDiff(diff,isNew)}">${isNew?'+'+fmtSmart(item.mar):(diff!==0?(diff>0?'+':'')+fmtSmart(diff):'—')}</div>
+          <div class="vpc ${pctCls(p)}">${isNew?'NEW':(p!==null?fmtPct(p):isGone?'-100%':'—')}</div>
+        </div>
+        <div class="drow-bar">
+          <div class="dbar-wrap"><div class="dbar-fill dbar-jan" style="width:${jw}%"></div></div>
+          <div class="dbar-wrap"><div class="dbar-fill dbar-feb" style="width:${fw}%"></div></div>
+          <div class="dbar-wrap"><div class="dbar-fill dbar-mar" style="width:${mw}%"></div></div>
+        </div>`;
+    });
+
+    const totDiff=d.mar_total-d.feb_total;
+    const totPct=d.feb_total>0?(totDiff/d.feb_total*100):null;
+    const isOpen=expanded.has(name);
+    const card=document.createElement('div');
+    card.className='card'+(isOpen?' open':'');
+    card.innerHTML=`
+      <div class="card-top">
+        <div class="card-name">${name}</div>
+
+        ${buildSparkline(d.jan_total,d.feb_total,d.mar_total)}
+        <div class="card-badges">${badgeHtml}</div>
+      </div>
+      <div class="detail">
+        <div class="dtable-hdr"><div>품목</div><div>1월</div><div>2월</div><div>3월</div><div>2→3증감</div><div>증감률</div></div>
+        ${prodRows}
+        <div class="dtotal">
+          <div class="pname" style="color:var(--text);font-weight:800">합계</div>
+          <div class="vc vjan">${fmtSmart(d.jan_total)}</div>
+          <div class="vc vfeb">${fmtSmart(d.feb_total)}</div>
+          <div class="vc vmar">${fmtSmart(d.mar_total)}</div>
+          <div class="vc ${totDiff>0?'vup':totDiff<0?'vdn':'vgray'}">${totDiff>0?'+'+fmtSmart(totDiff):fmtSmart(totDiff)}</div>
+          <div class="vpc ${pctCls(totPct)}">${totPct!==null?fmtPct(totPct):(st==='new'?'NEW':'—')}</div>
+        </div>
+      </div>`;
+    card.addEventListener('click',()=>{
+      if(expanded.has(name)){expanded.delete(name);card.classList.remove('open');}
+      else{expanded.add(name);card.classList.add('open');}
+    });
+    grid.appendChild(card);
+  });
+}
+
+// Events
+document.querySelectorAll('.fbtn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('on','on-up','on-dn'));
+    curF=b.dataset.f;
+    if(curF==='up')b.classList.add('on-up');
+    else if(curF==='dn')b.classList.add('on-dn');
+    else b.classList.add('on');
+    render();
+  });
+});
+document.querySelectorAll('.sbtn').forEach(b=>{
+  b.addEventListener('click',()=>{document.querySelectorAll('.sbtn').forEach(x=>x.classList.remove('on'));b.classList.add('on');curS=b.dataset.s;render();});
+});
+document.getElementById('srch').addEventListener('input',e=>{srch=e.target.value.trim();render();});
+
+renderQtrCards();
+render();
+</script>
+</body>
+</html>
